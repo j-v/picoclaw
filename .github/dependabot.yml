@@ -1,12 +1,26 @@
 version: 2
 
+# Version-update strategy (see PIPELINE-README §deps):
+#   - monthly cadence so drift stays bounded while PR load stays low
+#   - minor/patch grouped into one PR per ecosystem; majors stay INDIVIDUAL so
+#     they get deliberate review (e.g. typescript 5->6 broke the arm64 embed build)
+#   - cooldown only DELAYS majors by 30d (they still arrive) — this quells churn
+#     WITHOUT the permanent blind spot that `ignore: semver-major` would create
+#   - security updates are unaffected by all of the above (separate engine, own
+#     fixed limit of 10 open PRs); groups below default to version-updates
 updates:
 
   # Go dependencies (entire repo)
   - package-ecosystem: "gomod"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    cooldown:
+      semver-major-days: 30
+    groups:
+      go-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     labels:
       - "dependencies"
       - "go"
@@ -15,7 +29,13 @@ updates:
   - package-ecosystem: "npm"
     directory: "/web/frontend"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    cooldown:
+      semver-major-days: 30
+    groups:
+      frontend-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     labels:
       - "dependencies"
       - "frontend"
@@ -24,4 +44,12 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    cooldown:
+      semver-major-days: 30
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    labels:
+      - "dependencies"
