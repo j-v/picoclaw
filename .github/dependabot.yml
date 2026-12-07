@@ -4,8 +4,9 @@ version: 2
 #   - monthly cadence so drift stays bounded while PR load stays low
 #   - minor/patch grouped into one PR per ecosystem; majors stay INDIVIDUAL so
 #     they get deliberate review (e.g. typescript 5->6 broke the arm64 embed build)
-#   - cooldown only DELAYS majors by 30d (they still arrive) — this quells churn
-#     WITHOUT the permanent blind spot that `ignore: semver-major` would create
+#   - cooldown only DELAYS majors by 30d on gomod/npm (they still arrive) — this
+#     quells churn WITHOUT the permanent blind spot of `ignore: semver-major`.
+#     github-actions does NOT support semver-*-days, so it uses default-days.
 #   - security updates are unaffected by all of the above (separate engine, own
 #     fixed limit of 10 open PRs); groups below default to version-updates
 updates:
@@ -41,12 +42,15 @@ updates:
       - "frontend"
 
   # GitHub Actions
+  # NOTE: github-actions does NOT support cooldown.semver-*-days (only
+  # default-days). Using semver-major-days here makes Dependabot reject the
+  # whole file. default-days applies to every bump for this ecosystem.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "monthly"
     cooldown:
-      semver-major-days: 30
+      default-days: 7
     groups:
       actions-minor-patch:
         patterns: ["*"]
