@@ -54,7 +54,7 @@ jobs:
 
       - name: Setup Go
         if: steps.paths.outputs.go == 'true' || github.event_name == 'workflow_dispatch'
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -101,7 +101,7 @@ jobs:
 
       - name: Setup Go
         if: steps.paths.outputs.go == 'true' || github.event_name == 'workflow_dispatch'
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -141,7 +141,7 @@ jobs:
 
       - name: Setup Go
         if: steps.paths.outputs.go == 'true' || github.event_name == 'workflow_dispatch'
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
