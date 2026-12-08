@@ -719,6 +719,22 @@ func (t *scriptedTransport) Write(ctx context.Context, msg jsonrpc.Message) erro
 	case "notifications/initialized":
 		return nil
 
+	case "server/discover":
+		// SDK >= v1.9.1 (SEP-2575) probes stateless discovery before the legacy
+		// initialize handshake. Reply with a JSON-RPC "method not found" so the
+		// client takes its documented fallback path to initialize, which is what
+		// this scripted server implements. Returning a bare Go error here aborts
+		// the connection instead of triggering the fallback.
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case t.incoming <- &jsonrpc.Response{
+			ID:    req.ID,
+			Error: &jsonrpc.Error{Code: jsonrpc.CodeMethodNotFound, Message: `method not found: "server/discover"`},
+		}:
+			return nil
+		}
+
 	case "tools/call":
 		t.mu.Lock()
 		t.toolCallCalls++
