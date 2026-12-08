@@ -57,8 +57,8 @@ importers:
         specifier: ^8.3.1
         version: 8.3.1
       jotai:
-        specifier: ^2.20.0
-        version: 2.20.0(@babel/core@7.29.17)(@babel/template@7.29.17)(@types/react@19.3.3)(react@19.3.1)
+        specifier: ^2.20.3
+        version: 2.20.3(@babel/core@7.29.17)(@babel/template@7.29.17)(@types/react@19.3.3)(react@19.3.1)
       radix-ui:
         specifier: ^1.8.4
         version: 1.8.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2658,8 +2658,8 @@ packages:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
 
-  jotai@2.20.0:
-    resolution: {integrity: sha512-b5GAqgmXmXzB4WPaTH26ppk9Sl7AA9WSQX7yfdM+gJ1rFROiWcVbi97gFuN/yVCojOcbcvop2sfLL+fjxW0JVg==}
+  jotai@2.20.3:
+    resolution: {integrity: sha512-N8L9FUbeGDP+0qNJw1FebOxt+5hk+jTOwUA2LlRE4C081jUcY6F1T/FSETp4DT2/INMtiSRZyNm2D+yZdzrSgA==}
     engines: {node: '>=12.20.0'}
     peerDependencies:
       '@babel/core': '>=7.0.0'
@@ -6315,7 +6315,7 @@ snapshots:
 
   jiti@2.7.0: {}
 
-  jotai@2.20.0(@babel/core@7.29.17)(@babel/template@7.29.17)(@types/react@19.3.3)(react@19.3.1):
+  jotai@2.20.3(@babel/core@7.29.17)(@babel/template@7.29.17)(@types/react@19.3.3)(react@19.3.1):
     optionalDependencies:
       '@babel/core': 7.29.17
       '@babel/template': 7.29.17
