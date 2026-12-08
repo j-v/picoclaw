@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 
 	copilot "github.com/github/copilot-sdk/go"
@@ -30,8 +31,14 @@ func NewGitHubCopilotProvider(uri string, connectMode string, model string) (*Gi
 		// See https://github.com/github/copilot-sdk/blob/main/docs/getting-started.md for details
 		return nil, fmt.Errorf("stdio mode not implemented for GitHub Copilot provider; please use 'grpc' mode instead")
 	case "grpc":
+		if uri == "" {
+			return nil, fmt.Errorf("github copilot grpc mode requires a non-empty CLI URL")
+		}
 		client := copilot.NewClient(&copilot.ClientOptions{
-			CLIUrl: uri,
+			// v1.x replaced the top-level CLIUrl field with a typed Connection.
+			// URIConnection attaches to an already-running runtime at the given
+			// URL (port, host:port, or full URL) and does not spawn a process.
+			Connection: copilot.URIConnection{URL: uri},
 		})
 		if err := client.Start(context.Background()); err != nil {
 			return nil, fmt.Errorf(
@@ -112,10 +119,17 @@ func (p *GitHubCopilotProvider) Chat(
 	if resp == nil {
 		return nil, fmt.Errorf("empty response from copilot")
 	}
-	if resp.Data.Content == nil {
+	// v1.x: SessionEvent.Data is now a typed SessionEventData interface
+	// rather than a struct with a *string Content field. Use a type switch
+	// to pull the assistant text out of the terminal event.
+	data, ok := resp.Data.(*copilot.AssistantMessageData)
+	if !ok {
+		return nil, fmt.Errorf("unexpected copilot response event type %T", resp.Data)
+	}
+	if strings.TrimSpace(data.Content) == "" {
 		return nil, fmt.Errorf("no content in copilot response")
 	}
-	content := *resp.Data.Content
+	content := data.Content
 
 	return &LLMResponse{
 		FinishReason: "stop",
