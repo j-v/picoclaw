@@ -48,12 +48,40 @@ REQUIRED_CMDS=(gh jq nc curl file)
 IDLE_SLEEP=60               # seconds between polls when idle
 TIGHT_SLEEP=5               # seconds between polls when build in progress
 
+# Retry backoff for transient `gh` failures (DNS/API blips)
+GH_RETRIES=3
+GH_RETRY_DELAY=10           # seconds between attempts
+
 KEEP_RELEASES=5             # number of release dirs to retain
 
 # ============================================================
 # Helpers
 # ============================================================
 log() { echo "[$(date +%H:%M:%S)] $*"; }
+
+# ── Transient-failure-resistant `gh` wrapper ──────────────────────────
+# A DNS/API blip used to kill the whole watchdog: under `set -euo pipefail`
+# an unguarded `x=$(gh run list ...)` that exits non-zero aborts the script,
+# systemd restarts it 5x inside 10 min, and the start limit then leaves the
+# unit permanently failed (happened 2026-12-16, 19h of dead deploys).
+# gh_retry runs a command up to GH_RETRIES times, then returns its status so
+# the caller can treat "still offline" as an ordinary empty poll cycle.
+# Usage:  if ! out=$(gh_retry gh run list ...); then continue; fi
+gh_retry() {
+  local attempt=1 rc=0
+  while true; do
+    # gh's own chatter is noise on failure paths (was 2>/dev/null at each
+    # call site); keep the function's own warning on stderr only, so
+    # `out=$(gh_retry ...)` never captures it into the JSON payload.
+    "$@" 2>/dev/null && return 0 || rc=$?
+    if [ "$attempt" -ge "$GH_RETRIES" ]; then
+      log "⚠️  gh call failed after $attempt attempts (rc=$rc) — treating as offline" >&2
+      return "$rc"
+    fi
+    attempt=$((attempt + 1))
+    sleep "$GH_RETRY_DELAY"
+  done
+}
 
 # ── Telegram notification (deploy events) ─────────────────────────────
 # Best-effort: failures here are logged, never fatal. Reads the bot token
@@ -438,7 +466,7 @@ tight_poll() {
     # Only redirect to a run NEWER than the one being tracked (run IDs are monotonic) —
     # guards against GitHub returning a stale run as [0] (eventual-consistency quirk).
     local latest_success
-    latest_success=$(gh run list --repo "$REPO" --workflow "$WORKFLOW" --branch main --status success --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null)
+    latest_success=$(gh run list --repo "$REPO" --workflow "$WORKFLOW" --branch main --status success --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)
     if [ -n "$latest_success" ] && [ "$latest_success" -gt "$run_id" ] 2>/dev/null && ! is_failed "$latest_success" && ! is_skipped "$latest_success"; then
       if [ ! -f "$STATE_FILE" ] || [ "$(cat "$STATE_FILE")" != "$latest_success" ]; then
         log "⚠️  New successful run #$latest_success appeared while tracking #$run_id — deploying"
@@ -472,13 +500,20 @@ trap 'poll_now=1' USR1
 
 while true; do
   # --- Phase 1: Check latest successful run (safety net) ---
-  success_json=$(gh run list \
+  # gh_retry + guard: a transient failure must not abort the loop under set -e.
+  if ! success_json=$(gh_retry gh run list \
     --repo "$REPO" \
     --workflow "$WORKFLOW" \
     --branch main \
     --status success \
     --json databaseId,headSha \
-    --jq '.[0] // empty' 2>/dev/null)
+    --jq '.[0] // empty'); then
+    log "   (gh unreachable — retrying on next poll)"
+    poll_now=0
+    sleep "$IDLE_SLEEP" &
+    wait $! || true
+    continue
+  fi
 
   if [ -n "$success_json" ]; then
     success_id=$(echo "$success_json" | jq -r '.databaseId')
@@ -496,23 +531,28 @@ while true; do
   fi
 
   # --- Phase 2: Check for in-progress (tight-poll if found) ---
-  in_progress=$(gh run list \
+  in_progress=""
+  if ! in_progress=$(gh_retry gh run list \
     --repo "$REPO" \
     --workflow "$WORKFLOW" \
     --branch main \
     --status in_progress \
     --json databaseId \
-    --jq '.[0].databaseId // empty' 2>/dev/null)
+    --jq '.[0].databaseId // empty'); then
+    in_progress=""
+  fi
 
   if [ -z "$in_progress" ]; then
     # Also check queued/pending (build hasn't started running yet)
-    in_progress=$(gh run list \
+    if ! in_progress=$(gh_retry gh run list \
       --repo "$REPO" \
       --workflow "$WORKFLOW" \
       --branch main \
       --status queued \
       --json databaseId \
-      --jq '.[0].databaseId // empty' 2>/dev/null)
+      --jq '.[0].databaseId // empty'); then
+      in_progress=""
+    fi
   fi
 
   if [ -n "$in_progress" ]; then
